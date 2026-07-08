@@ -1,0 +1,35 @@
+# Secrets
+.env
+
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Generated assets
+output/*.glb
+models/*.pth
+photos/*
+!photos/.gitkeep
+!photos/bed/
+!photos/bed/.gitkeep
+!photos/chair/
+!photos/chair/.gitkeep
+output/*
+!output/.gitkeep
+!output/bed_viewer.html
+!output/testing-chair_viewer.html
+!output/testing-chair_compare.html
+!output/models/
+!output/models/**
+
+# External tools (large downloads — install via ./install_meshroom.sh)
+Meshroom/
+Meshroom-*.tar.gz
+tmp_meshroom/
+
+# OS / editor
+.DS_Store
+*.swp

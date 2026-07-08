@@ -1,0 +1,10 @@
+# Core pipeline (install into venv alongside InstantMesh deps)
+spandrel>=0.4.2
+supabase
+
+# AI texture upscale weights (download once, not via pip):
+#   mkdir -p models
+#   curl -L -o models/RealESRGAN_x2plus.pth \
+#     https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth
+
+# Note: realesrgan + basicsr do not build on Python 3.14 — we use spandrel instead.

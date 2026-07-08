@@ -1,0 +1,53 @@
+Project moved to DATA
+New home: /run/media/jackhammer/DATA/Linux-Work/Projects/furniture-3d-gen (~6.5 GB)
+
+What was done:
+
+Full project rsync’d to DATA (InstantMesh weights, outputs, photos, .env, etc.)
+venv copied and path references rewritten for the new location
+Imports verified (torch, nvdiffrast, rembg, generate.py, upload.py)
+Symlink at /home/jackhammer/furniture-3d-gen → DATA so your current Cursor workspace still works
+Free SSD space: There’s still a duplicate at /home/jackhammer/furniture-3d-gen.ssd-backup (~6.6 GB). Once you’re happy everything works from DATA, delete it:
+
+rm -rf /home/jackhammer/furniture-3d-gen.ssd-backup
+Chair uploaded to Roomia
+Created the missing Supabase public storage bucket (it didn’t exist before)
+Uploaded output/chair2_textured.glb
+Updated Mid-Way (Chair category) with the new model URL
+To see it in Roomia:
+
+Open the Roomia project and run the dev server if it isn’t running
+Go through the flow and pick a design that includes Mid-Way (or any chair slot that resolves to that item)
+Open the 3D room view — it should load the GLB from Supabase instead of the placeholder box
+Direct model URL (for sanity check):
+https://pmsotwinvccacownpnpp.supabase.co/storage/v1/object/public/public/models/chair2_textured.glb
+
+Commands from now on
+Run everything from DATA (or via the symlink):
+
+cd /run/media/jackhammer/DATA/Linux-Work/Projects/furniture-3d-gen
+# Generate
+./venv/bin/python generate.py --model instantmesh --images photos/chair2.jpg \
+  --width 0.45 --depth 0.45 --height 0.80 --output output/chair2_textured.glb
+# Upload (maps chair2_textured → Mid-Way)
+./venv/bin/python upload.py --file chair2_textured.glb
+If you want the test model on a different chair SKU (e.g. Shine, Dorothy), say which one and we can change NAME_MAP in upload.py.
+
+Optional: Re-open the folder in Cursor from the DATA path so the workspace root matches where files actually live. The symlink works fine until then.
+
+
+
+
+
+Same here — it was a good run.
+
+When you reopen on the HDD, use this path:
+
+/run/media/jackhammer/DATA/Linux-Work/Projects/furniture-3d-gen
+
+Quick reminders:
+
+The symlink at /home/jackhammer/furniture-3d-gen still points there if you need it
+Delete /home/jackhammer/furniture-3d-gen.ssd-backup when you’re ready to reclaim ~6.6 GB on the SSD
+Mid-Way in Roomia already has your chair2_textured.glb uploaded
+Good luck with Roomia and the next round of model quality tweaks

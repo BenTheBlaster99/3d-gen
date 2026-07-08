@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bed preview</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1a1e; color: #e8e8ec; font-family: system-ui, sans-serif; }
+    header {
+      padding: 10px 16px;
+      font-size: 14px;
+      opacity: 0.85;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    button {
+      background: #3a3a44;
+      color: #e8e8ec;
+      border: 1px solid #555;
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #4a4a56; }
+    model-viewer {
+      width: 100%;
+      height: calc(100% - 44px);
+      background: radial-gradient(circle at 50% 40%, #2a2a32, #121216);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span>Bed — drag to orbit, scroll to zoom</span>
+    <button type="button" id="reset">Reset view</button>
+  </header>
+  <model-viewer
+    id="bed"
+    src="models/generated-bed/generated-bed.glb?v=20260707-2108"
+    alt="Bed mesh"
+    camera-controls
+    touch-action="pan-y"
+    interaction-prompt="none"
+    shadow-intensity="1"
+    exposure="1.05"
+    environment-image="neutral"
+    tone-mapping="commerce"
+  ></model-viewer>
+  <script type="module">
+    const mv = document.querySelector('#bed');
+
+    /** Three-quarter view: camera in front-right, slightly above mattress height. */
+    function frameBed() {
+      if (!mv.modelIsVisible) return;
+      const c = mv.getBoundingBoxCenter();
+      const d = mv.getDimensions();
+      const h = d.y || 1;
+      const span = Math.max(d.x, d.z, 0.4);
+      mv.cameraTarget = `${c.x}m ${h * 0.42}m ${c.z}m`;
+      mv.cameraOrbit = `35deg 72deg ${span * 2.4}m`;
+      mv.fieldOfView = '32deg';
+      mv.minCameraOrbit = 'auto 15deg 50%';
+      mv.maxCameraOrbit = 'auto 90deg 400%';
+    }
+
+    mv.addEventListener('load', frameBed);
+    document.querySelector('#reset').addEventListener('click', frameBed);
+  </script>
+</body>
+</html>

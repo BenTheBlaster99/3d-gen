@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chair — InstantMesh vs Meshroom</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #1a1a1e; color: #e8e8ec; font-family: system-ui, sans-serif; }
+    header { padding: 10px 16px; font-size: 14px; border-bottom: 1px solid #333; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; height: calc(100% - 44px); }
+    .panel { display: flex; flex-direction: column; border-right: 1px solid #333; min-height: 0; }
+    .panel:last-child { border-right: none; }
+    .label { padding: 8px 12px; font-size: 13px; background: #252530; }
+    .label.ok { color: #8fd98f; }
+    .label.fail { color: #f0a080; }
+    model-viewer { flex: 1; width: 100%; min-height: 0; background: radial-gradient(circle at 50% 40%, #2a2a32, #121216); }
+    .fail-box {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; color: #aaa; font-size: 14px; line-height: 1.5;
+      background: #141418;
+    }
+    .fail-box code { color: #ccc; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>Chair test — 80 × 120 × 110 cm · single source image</header>
+  <div class="grid">
+    <div class="panel">
+      <div class="label ok">InstantMesh — 4.0 MB · success</div>
+      <model-viewer
+        src="models/testing-chair/testing-chair.glb"
+        camera-controls shadow-intensity="1" exposure="1.05"
+        environment-image="neutral" tone-mapping="commerce"
+        camera-orbit="35deg 72deg auto"
+      ></model-viewer>
+    </div>
+    <div class="panel">
+      <div class="label fail">Meshroom — failed (no GLB)</div>
+      <div class="fail-box">
+        <div>
+          <p><strong>StructureFromMotion failed</strong></p>
+          <p>Meshroom needs <strong>3–4 real photos</strong> taken from different angles around the object (front, ~45° left, ~45° right).</p>
+          <p>One catalog PNG is not enough — rotating the same image in Photoshop does not create real 3D parallax.</p>
+          <p><code>Initialization failed after trying all possible initial image pairs</code></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

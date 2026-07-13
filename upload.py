@@ -39,8 +39,10 @@ SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
 NAME_MAP = {
     "bed": "Generated Bed",
     "generated-bed": "Generated Bed",
+    "testing-bed2": "testing-bed2",
     "chair3": "Generated Chair",
     "testing-chair": "Generated Chair",
+    "testing-chair2": "testing-chair2",
     "generated-chair": "Generated Chair",
     "closet": "Closet",
     "chair2_textured": "Mid-Way",
@@ -77,6 +79,24 @@ GENERATED_ITEMS = {
         "budget_tier": "comfortable",
         "image_keyword": "tan lounge chair",
         "notes": "AI-generated from photo (InstantMesh)",
+    },
+    "testing-chair2": {
+        "category": "Chair",
+        "room": "Living Room, Bedroom",
+        "style_id": "industrial",
+        "price": 40000,
+        "budget_tier": "comfortable",
+        "image_keyword": "testing chair generated from front view",
+        "notes": "AI-generated test chair from photos/chair/view1_front.jpg (InstantMesh)",
+    },
+    "testing-bed2": {
+        "category": "Bed",
+        "room": "Bedroom",
+        "style_id": "industrial",
+        "price": 115000,
+        "budget_tier": "premium",
+        "image_keyword": "testing bed generated from cutout photo",
+        "notes": "AI-generated test bed from photos/bed/bed1-removebg-preview.png (InstantMesh)",
     },
 }
 

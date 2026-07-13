@@ -34,6 +34,15 @@ _REMBG_SESSION = None
 _IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".JPG", ".JPEG", ".PNG", ".WEBP"}
 
 
+def _with_project_pythonpath(env: dict[str, str]) -> dict[str, str]:
+    """Let subprocesses use the copied venv site-packages when venv/bin/python is broken."""
+    site_packages = Path(__file__).parent / "venv" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    if site_packages.is_dir():
+        existing = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = f"{site_packages}:{existing}" if existing else str(site_packages)
+    return env
+
+
 def resolve_image_paths(paths: list[str]) -> list[str]:
     """Expand directories to sorted image files; accept individual paths too."""
     resolved: list[str] = []
@@ -335,7 +344,7 @@ def run_instantmesh(
     if normal_matting:
         cmd.append("--normal_matting")
 
-    env = os.environ.copy()
+    env = _with_project_pythonpath(os.environ.copy())
     env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     if device.startswith("cuda"):
         env.setdefault("CUDA_VISIBLE_DEVICES", "0")
@@ -619,6 +628,37 @@ def _as_trimesh(mesh):
     return mesh
 
 
+INSTANTMESH_CORRECTION_RX = 180.0
+INSTANTMESH_CORRECTION_RY = 90.0
+TRIPOSR_CORRECTION_RX = 0.0
+MESHROOM_CORRECTION_RX = 0.0
+
+
+def apply_rotation(mesh, rx=0.0, ry=0.0, rz=0.0):
+    """Apply XYZ Euler rotations in degrees around the current bounds center."""
+    import trimesh
+
+    if not isinstance(mesh, (trimesh.Trimesh, trimesh.Scene)):
+        return mesh
+    if isinstance(mesh, trimesh.Scene) and not mesh.geometry:
+        return mesh
+    if isinstance(mesh, trimesh.Trimesh) and len(mesh.vertices) < 3:
+        return mesh
+
+    for angle, axis in ((rx, [1, 0, 0]), (ry, [0, 1, 0]), (rz, [0, 0, 1])):
+        if abs(float(angle or 0.0)) < 0.5:
+            continue
+        center = (mesh.bounds[0] + mesh.bounds[1]) / 2
+        matrix = trimesh.transformations.rotation_matrix(
+            np.radians(float(angle)),
+            axis,
+            point=center,
+        )
+        mesh.apply_transform(matrix)
+
+    return mesh
+
+
 def convert_z_up_to_y_up(mesh):
     """InstantMesh/TripoSR export Z-up; Roomia/Three.js expect Y-up."""
     import trimesh
@@ -669,19 +709,29 @@ def floor_and_center(mesh):
     """Center footprint on X/Z and put the bottom on Y=0."""
     import trimesh
 
-    mesh = _as_trimesh(mesh)
-    if not isinstance(mesh, trimesh.Trimesh) or len(mesh.vertices) < 3:
+    if not isinstance(mesh, (trimesh.Trimesh, trimesh.Scene)):
+        return mesh
+    if isinstance(mesh, trimesh.Scene) and not mesh.geometry:
+        return mesh
+    if isinstance(mesh, trimesh.Trimesh) and len(mesh.vertices) < 3:
         return mesh
 
-    floor_offset = -mesh.bounds[0][1]
-    cx = -(mesh.bounds[0][0] + mesh.bounds[1][0]) / 2
-    cz = -(mesh.bounds[0][2] + mesh.bounds[1][2]) / 2
+    bounds = mesh.bounds
+    floor_offset = -bounds[0][1]
+    cx = -(bounds[0][0] + bounds[1][0]) / 2
+    cz = -(bounds[0][2] + bounds[1][2]) / 2
     mesh.apply_translation([cx, floor_offset, cz])
     return mesh
 
 
-def orient_for_room_view(mesh):
-    """Put Y up, longest footprint edge on Z (front-to-back), centered for viewers."""
+def orient_for_room_view(
+    mesh,
+    model_type: str = "instantmesh",
+    rx: float | None = None,
+    ry: float | None = None,
+    rz: float | None = None,
+):
+    """Apply known generator corrections, then floor-snap and center."""
     import trimesh
 
     if isinstance(mesh, trimesh.Scene):
@@ -690,21 +740,30 @@ def orient_for_room_view(mesh):
     elif not isinstance(mesh, trimesh.Trimesh) or len(mesh.vertices) < 3:
         return mesh
 
-    mesh = convert_z_up_to_y_up(mesh)
-    mesh = align_footprint_to_depth(mesh)
-    ext = mesh.bounds[1] - mesh.bounds[0]
+    if any(value is not None for value in (rx, ry, rz)):
+        mesh = apply_rotation(mesh, rx=rx or 0.0, ry=ry or 0.0, rz=rz or 0.0)
+        print(f"  Manual orientation override: rx={rx or 0.0} ry={ry or 0.0} rz={rz or 0.0}")
+    elif model_type == "instantmesh":
+        mesh = apply_rotation(
+            mesh,
+            rx=INSTANTMESH_CORRECTION_RX,
+            ry=INSTANTMESH_CORRECTION_RY,
+        )
+        print(
+            f"  Applied InstantMesh correction: "
+            f"rx={INSTANTMESH_CORRECTION_RX:g}° ry={INSTANTMESH_CORRECTION_RY:g}°"
+        )
+    elif model_type == "triposr":
+        mesh = apply_rotation(mesh, rx=TRIPOSR_CORRECTION_RX)
+        print(f"  Applied TripoSR correction: rx={TRIPOSR_CORRECTION_RX:g}°")
+    elif model_type == "meshroom":
+        mesh = apply_rotation(mesh, rx=MESHROOM_CORRECTION_RX)
+        print(f"  Applied Meshroom correction: rx={MESHROOM_CORRECTION_RX:g}°")
+    else:
+        print(f"  Unknown model type '{model_type}': skipping orientation correction")
 
-    if ext[0] > ext[2] * 1.05:
-        center = mesh.centroid
-        rot = trimesh.transformations.rotation_matrix(-np.pi / 2, [0, 1, 0], point=center)
-        mesh.apply_transform(rot)
-        print("  Oriented model: long axis → Z (front/back)")
-
-    floor_offset = -mesh.bounds[0][1]
-    cx = -(mesh.bounds[0][0] + mesh.bounds[1][0]) / 2
-    cz = -(mesh.bounds[0][2] + mesh.bounds[1][2]) / 2
-    mesh.apply_translation([cx, floor_offset, cz])
-
+    mesh = floor_and_center(mesh)
+    print("  Floor-snapped and centered")
     return mesh
 
 
@@ -990,11 +1049,10 @@ def export_glb(mesh, output_path: str):
 
     os.makedirs(Path(output_path).parent, exist_ok=True)
     if isinstance(mesh, trimesh.Scene):
-        # Multi-part scenes need baking; single geometry keeps textures/vertex colors.
-        if len(mesh.geometry) == 1:
-            mesh = next(iter(mesh.geometry.values()))
-        else:
-            mesh = mesh.to_geometry()
+        # Export the Scene directly so node transforms applied during orientation
+        # are preserved. Unwrapping single-geometry scenes drops those transforms.
+        mesh.export(output_path, file_type="glb")
+        return
     scene = trimesh.Scene()
     scene.add_geometry(mesh)
     scene.export(output_path, file_type="glb")
@@ -1134,6 +1192,24 @@ def main():
         type=int,
         default=-1,
         help="Meshroom depth-map downscale (-1 = default, 2 = faster/less VRAM)",
+    )
+    parser.add_argument(
+        "--fix-rx",
+        type=float,
+        default=None,
+        help="Manual X rotation override in degrees (for example -90, 90, 180)",
+    )
+    parser.add_argument(
+        "--fix-ry",
+        type=float,
+        default=None,
+        help="Manual Y rotation override in degrees",
+    )
+    parser.add_argument(
+        "--fix-rz",
+        type=float,
+        default=None,
+        help="Manual Z rotation override in degrees",
     )
     parser.add_argument("--device", type=str, default="cuda", help="cuda or cpu")
     args = parser.parse_args()
@@ -1309,11 +1385,13 @@ def main():
         print("  Enhancing photogrammetry textures...")
         raw_mesh = enhance_textures(raw_mesh)
 
-    if args.model in ("instantmesh", "meshroom"):
-        raw_mesh = convert_z_up_to_y_up(raw_mesh)
-        raw_mesh = orient_for_room_view(raw_mesh)
-    elif args.model == "triposr":
-        raw_mesh = orient_for_room_view(raw_mesh)
+    raw_mesh = orient_for_room_view(
+        raw_mesh,
+        model_type=args.model,
+        rx=args.fix_rx,
+        ry=args.fix_ry,
+        rz=args.fix_rz,
+    )
 
     keep_props = args.keep_proportions or (
         args.model in ("instantmesh", "meshroom")
